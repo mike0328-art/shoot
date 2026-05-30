@@ -46,6 +46,12 @@ public class ShooterSubsystem extends SubsystemBase {
   private final CANcoder turningAngleCaNcoder;
   private final CANcoderConfiguration turningAngleCANcoderConfig;
 
+  private final TalonFX indexer;
+  private final TalonFXConfiguration indexerconfig;
+  private final SimpleMotorFeedforward indexerFeedforward;
+  private double indexerFeedforwardOutput;
+  private double indexerspeed;
+
   private final MotionMagicVoltage motionmagicRequest;
   private final MotionMagicConfigs turningAngleMotionMagicConfigs;
   
@@ -63,6 +69,16 @@ public class ShooterSubsystem extends SubsystemBase {
   RightShooterConfig.idleMode(IdleMode.kCoast).inverted(false).smartCurrentLimit(Constants.Number.maxCurrent);
   LeftShooter.configure(LeftShooterConfig, ResetMode.kResetSafeParameters ,PersistMode.kNoPersistParameters);
   RightShooter.configure(RightShooterConfig, ResetMode.kResetSafeParameters ,PersistMode.kNoPersistParameters);
+
+  indexer = new TalonFX(Constants.Number.indexer_ID);
+  indexerconfig = new TalonFXConfiguration();
+  indexerFeedforward = new SimpleMotorFeedforward(Constants.Number.indexer_Ks, Constants.Number.indexer_Kv);
+
+  indexerconfig.CurrentLimits.SupplyCurrentLimit = Constants.Number.maxCurrent;
+  indexerconfig.CurrentLimits.SupplyCurrentLimitEnable = true;
+  indexerconfig.MotorOutput.Inverted = InvertedValue.Clockwise_Positive;
+  indexerconfig.MotorOutput.withNeutralMode(NeutralModeValue.Brake);
+  indexer.getConfigurator().apply(indexerconfig);
 
   turningAngle = new TalonFX(Constants.Number.turningAngle_ID);
   turningAngleConfig = new TalonFXConfiguration();
@@ -82,7 +98,7 @@ public class ShooterSubsystem extends SubsystemBase {
   turningAngleConfig.Slot1.kG = Constants.Number.turningAngle_kG;
   turningAngleConfig.Feedback.FeedbackRemoteSensorID = turningAngleCaNcoder.getDeviceID();
   turningAngleConfig.Feedback.FeedbackSensorSource = FeedbackSensorSourceValue.RemoteCANcoder;
-  turningAngleConfig.Feedback.SensorToMechanismRatio = 0;
+  turningAngleConfig.Feedback.SensorToMechanismRatio = 1;
   turningAngle.getConfigurator().apply(turningAngleConfig);
   
   turningAngleMotionMagicConfigs = new MotionMagicConfigs();
@@ -95,36 +111,41 @@ public class ShooterSubsystem extends SubsystemBase {
  turningAngleCANcoderConfig.MagnetSensor.MagnetOffset = Constants.Number.MagnetOffset;
  turningAngleCaNcoder.getConfigurator().apply(turningAngleCANcoderConfig);
 
-  resetturningAnglePosition();
+  zeroTurningAngle();
 
   motionmagicRequest = new MotionMagicVoltage(turningAnglesetpoint);
     // This method will be called once per scheduler run
   }
+
+  public void setindexerspeed(double speed){
+    indexerspeed = speed;
+  }
+
+  public void indexerStop(){
+    indexerspeed = 0.0;
+  }
+
   public boolean readtoshoot(){
   
     return Math.abs(getTurningAnglePosition() - turningAnglesetpoint) <= Constants.Number.turningAngleAcceptError;
   
   }
-  public void Shooterspeed(){
-    LeftShooterspeed = 10;
-    RightShooterspeed = 10;
-    LeftShooter.set(LeftShooterspeed);
-    RightShooter.set(RightShooterspeed);
+  public void setShooterspeed(double speed){
+     LeftShooterspeed = speed;
+     RightShooterspeed = speed;
   }
   public void shootStop(){
     LeftShooterspeed = 0;
     RightShooterspeed = 0;
-    LeftShooter.set(LeftShooterspeed);
-    RightShooter.set(RightShooterspeed);
   }
-  public void resetturningAnglePosition(){
+  public void zeroTurningAngle(){
     turningAngleCaNcoder.setPosition(0);
   }
-  public void setAngleOfTurningAngle(){
+  public void setTurningAnglefromConstants(){
     turningAnglesetpoint = Constants.Number.turningAnglesetpoint;
   }
-  public void setangle(){
-    turningAnglesetpoint = 10;
+  public void turningAnglesetpoint(double rotation){
+    turningAnglesetpoint = rotation;
   }
   public double getTurningAnglePosition(){
     return turningAngleCaNcoder.getPosition().getValueAsDouble();
@@ -133,10 +154,12 @@ public class ShooterSubsystem extends SubsystemBase {
   public void periodic() {
       LeftShooterFeedforwordOutput = LeftShooterFeedforword.calculate(LeftShooterspeed/60);
       RightShooterFeedforwordOutput = RightShooterFeedforword.calculate(RightShooterspeed/60);
+      indexerFeedforwardOutput = indexerFeedforward.calculate(indexerspeed/60);
 
       turningAngle.setControl(motionmagicRequest.withPosition(turningAnglesetpoint).withSlot(1));
 
       LeftShooter.setVoltage(LeftShooterFeedforwordOutput);
       RightShooter.setVoltage(RightShooterFeedforwordOutput);
+      indexer.setVoltage(indexerFeedforwardOutput);
   }
 }

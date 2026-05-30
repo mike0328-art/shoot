@@ -24,6 +24,7 @@ public final class Constants {
   public static final int Rightshooter_ID = 2;
   public static final int turningAngle_ID = 3;
   public static final int turningAngleCANcoder_ID = 4;
+  public static final int indexer_ID = 5;
 
   public static final double LeftShooter_Ks = 0;
   public static final double LeftShooter_Kv = 0;
@@ -43,6 +44,7 @@ public final class Constants {
   public static final double MagnetOffset = 0;
   public static final double turningAnglesetpoint = 0;
   public static final double turningAngleAcceptError = 0.5;
-
+  public static final double indexer_Ks = 0;
+  public static final double indexer_Kv = 0;
    
 }}
